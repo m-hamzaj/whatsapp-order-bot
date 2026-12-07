@@ -1,0 +1,51 @@
+{
+  "name": "Sweet Crumbs Bakery",
+  "note": "Demo business. Every name, price and address here is made up.",
+  "hours": {
+    "en": "Every day, 10:00 AM to 11:00 PM. Orders after 10:30 PM are delivered the next morning.",
+    "roman": "Rozana subah 10 baje se raat 11 baje tak. Raat 10:30 ke baad ke orders agli subah deliver honge.",
+    "ur": "روزانہ صبح 10 بجے سے رات 11 بجے تک۔ رات 10:30 کے بعد کے آرڈر اگلی صبح ڈیلیور ہوں گے۔"
+  },
+  "location": {
+    "en": "Shop 12, Main Boulevard, Lahore (demo address)",
+    "roman": "Shop 12, Main Boulevard, Lahore (demo pata)",
+    "ur": "دکان 12، مین بلیوارڈ، لاہور (ڈیمو پتہ)"
+  },
+  "delivery": {
+    "_note": "Write the area and timing only. The charge is added from delivery_charge and free_delivery_above, so it can never disagree with the totals.",
+    "en": "Delivery across Lahore in 60 to 90 minutes.",
+    "roman": "Poore Lahore mein 60 se 90 minute mein delivery.",
+    "ur": "پورے لاہور میں 60 سے 90 منٹ میں ڈیلیوری۔"
+  },
+  "currency": {"prefix": "PKR ", "decimals": 0},
+  "payment": {
+    "en": "Cash on delivery. JazzCash and Easypaisa are also accepted (the details are sent after you confirm).",
+    "roman": "Cash on delivery. JazzCash aur Easypaisa bhi chalta hai (details order confirm hone ke baad bheji jayengi).",
+    "ur": "کیش آن ڈیلیوری۔ جیز کیش اور ایزی پیسہ بھی قبول ہیں (تفصیل آرڈر کنفرم ہونے کے بعد بھیجی جائے گی)۔"
+  },
+  "delivery_charge": 200,
+  "free_delivery_above": 3000,
+  "voice": {
+    "_note": "Option A: the owner records these once (in Urdu) and the bot sends them as voice notes. Files live in the voice/ folder. A missing file is simply skipped.",
+    "languages": ["roman", "ur"],
+    "clips": {
+      "greeting": "greeting.ogg",
+      "menu": "menu.ogg",
+      "order_confirmed": "order_confirmed.ogg"
+    }
+  },
+  "menu": [
+    {"id": "choc_cake", "name": "Chocolate Fudge Cake (2 lb)", "price": 2400,
+     "aliases": ["chocolate cake", "chocolate fudge cake", "choc cake", "fudge cake", "chocolate", "چاکلیٹ کیک", "چاکلیٹ"]},
+    {"id": "red_velvet", "name": "Red Velvet Cake (2 lb)", "price": 2800,
+     "aliases": ["red velvet", "red velvet cake", "velvet", "ریڈ ویلوٹ", "ریڈ ویلویٹ"]},
+    {"id": "brownies", "name": "Brownie Box (6 pcs)", "price": 1200,
+     "aliases": ["brownie", "brownies", "brownie box", "براؤنی", "براونی", "براؤنیز"]},
+    {"id": "cupcakes", "name": "Cupcakes (box of 6)", "price": 1000,
+     "aliases": ["cupcake", "cupcakes", "کپ کیک", "کپ کیکس"]},
+    {"id": "cookies", "name": "Choc Chip Cookies (box of 12)", "price": 900,
+     "aliases": ["cookies", "cookie", "chocolate chip cookies", "choc chip cookies", "chocolate chip", "choc chip", "کوکیز", "کوکی", "بسکٹ"]},
+    {"id": "croissant", "name": "Butter Croissant", "price": 350,
+     "aliases": ["croissant", "croissants", "کروسان", "کرواسان"]}
+  ]
+}

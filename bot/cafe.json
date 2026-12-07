@@ -1,0 +1,20 @@
+{
+  "_note": "Profile for BOT_MODE=cafe-os. The menu, options, prices and delivery charge come live from cafe-os; this file only holds the cafe's name and info texts. This cafe replies in English only (Urdu messages are still understood).",
+  "name": "RUST Coffee Shop",
+  "emoji": "☕",
+  "languages": ["en"],
+  "hours": {
+    "en": "Every day, 8:00 AM to 10:00 PM."
+  },
+  "location": {
+    "en": "Main Market, Gulberg, Lahore (demo address)"
+  },
+  "delivery": {
+    "_note": "Area and timing only; the charge comes from cafe-os.",
+    "en": "Delivery within 5 km in about 30 to 45 minutes."
+  },
+  "payment": {
+    "en": "Cash on delivery."
+  },
+  "voice": {}
+}

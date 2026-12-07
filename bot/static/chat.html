@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweet Crumbs Bot Demo</title>
+<style>
+  :root {
+    --bg: #e9e4dc; --panel: #ffffff; --ink: #1f2a30; --muted: #66757f;
+    --header: #075e54; --me: #d9fdd3; --them: #ffffff; --chat: #efeae2; --accent: #25d366; --line: #d6d0c6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b141a; --panel: #111b21; --ink: #e9edef; --muted: #8696a0;
+            --header: #1f2c34; --me: #005c4b; --them: #202c33; --chat: #0b141a; --accent: #25d366; --line: #2a3942; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  main { display: flex; gap: 24px; justify-content: center; align-items: flex-start; padding: 24px 16px; flex-wrap: wrap; }
+  .phone { width: 100%; max-width: 400px; height: min(780px, calc(100vh - 48px)); background: var(--chat);
+           border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  header { background: var(--header); color: #fff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #f4c27a; display: grid; place-items: center; font-size: 20px; }
+  header b { display: block; } header small { opacity: .8; }
+  #log { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 82%; padding: 7px 10px 6px; border-radius: 9px; white-space: pre-wrap; word-wrap: break-word;
+         box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+  .me { align-self: flex-end; background: var(--me); }
+  .voice { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+  .voice audio { height: 36px; max-width: 240px; }
+  .them { align-self: flex-start; background: var(--them); }
+  .note { align-self: center; font-size: 12px; color: var(--muted); background: var(--panel); padding: 4px 10px; border-radius: 8px; }
+  .chips { display: flex; gap: 6px; padding: 8px 10px 0; flex-wrap: wrap; }
+  .chips button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 16px;
+                  padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  form { display: flex; gap: 8px; padding: 10px; }
+  input { flex: 1; border: none; border-radius: 22px; padding: 11px 16px; font: inherit; background: var(--panel); color: var(--ink); }
+  form button { width: 44px; border: none; border-radius: 50%; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; }
+  aside { width: 100%; max-width: 360px; background: var(--panel); border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+  aside h2 { margin: 0 0 4px; font-size: 17px; } aside p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .order { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; white-space: pre-wrap; }
+  .order b { color: var(--accent); }
+  .empty { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="phone" aria-label="Customer chat">
+    <header><div class="avatar">🍰</div><div><b>Sweet Crumbs Bakery</b><small>Automated assistant · demo</small></div></header>
+    <div id="log" aria-live="polite"><div class="note">Demo chat. Messages here use the same logic as the WhatsApp bot.</div></div>
+    <div class="chips" id="chips"></div>
+    <form id="form"><input id="text" dir="auto" autocomplete="off" placeholder="Type a message" maxlength="1000"><button aria-label="Send">➤</button></form>
+  </section>
+  <aside aria-label="Owner view">
+    <h2>📥 Owner's orders</h2>
+    <p>What the bakery owner receives when a customer confirms.</p>
+    <div id="orders"><div class="empty">No orders yet.</div></div>
+  </aside>
+</main>
+<script>
+  const log = document.getElementById("log"), input = document.getElementById("text");
+  const user = "demo-" + Math.random().toString(36).slice(2, 8);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (s) => esc(s).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");  // WhatsApp-style *bold*
+
+  function add(text, who) {
+    const div = document.createElement("div");
+    div.className = "msg " + who; div.dir = "auto"; div.innerHTML = fmt(text);
+    log.appendChild(div); log.scrollTop = log.scrollHeight;
+  }
+  function addVoice(url) {
+    const div = document.createElement("div");
+    div.className = "msg them voice";
+    div.innerHTML = '<span aria-hidden="true">🎤</span>';
+    const audio = document.createElement("audio");
+    audio.controls = true; audio.src = url; audio.preload = "metadata";
+    div.appendChild(audio);
+    log.appendChild(div); log.scrollTop = log.scrollHeight;
+  }
+  function note(text) {
+    const div = document.createElement("div"); div.className = "note"; div.textContent = text;
+    log.appendChild(div); log.scrollTop = log.scrollHeight;
+  }
+  function showOrder(o) {
+    const box = document.getElementById("orders");
+    if (box.querySelector(".empty")) box.innerHTML = "";
+    const div = document.createElement("div"); div.className = "order";
+    const items = o.items.map((i) => `• ${i.qty} × ${i.name}` +
+                                     (i.options.length ? ` (${i.options.join(", ")})` : "")).join("\n");
+    div.innerHTML = `<b>🆕 ${esc(o.number)}</b>\n${esc(items)}\nTotal: ${esc(o.total_text)} (COD)\n` +
+                    `Name: ${esc(o.name)}\nAddress: ${esc(o.address)}` +
+                    (o.note ? `\nNote: ${esc(o.note)}` : "");
+    box.prepend(div);
+  }
+  async function send(text) {
+    text = text.trim(); if (!text) return;
+    add(text, "me"); input.value = "";
+    try {
+      const r = await fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify({ user, text }) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const data = await r.json();
+      if (data.voice) addVoice(data.voice);   // the owner's recorded voice note comes first
+      if (data.reply) add(data.reply, "them");
+      if (data.handoff) note("Owner notified: customer wants a person. Bot paused for this chat.");
+      if (data.order) showOrder(data.order);
+    } catch (e) { note("Could not reach the bot (" + e.message + ")."); }
+  }
+  document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+  ["Salam", "Roman", "اردو", "English", "Menu", "مینو", "delivery kitne ki hai?",
+   "2 brownies aur 1 red velvet", "Done", "Skip", "Human"].forEach((t) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.onclick = () => send(t); document.getElementById("chips").appendChild(b);
+  });
+  input.focus();
+</script>
+</body>
+</html>
