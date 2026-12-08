@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sweet Crumbs Bot Demo</title>
+<title>Order Bot Demo</title>
 <style>
   :root {
     --bg: #e9e4dc; --panel: #ffffff; --ink: #1f2a30; --muted: #66757f;
@@ -45,14 +45,14 @@
 <body>
 <main>
   <section class="phone" aria-label="Customer chat">
-    <header><div class="avatar">🍰</div><div><b>Sweet Crumbs Bakery</b><small>Automated assistant · demo</small></div></header>
+    <header><div class="avatar" id="shop-emoji"></div><div><b id="shop-name"></b><small>Automated assistant · demo</small></div></header>
     <div id="log" aria-live="polite"><div class="note">Demo chat. Messages here use the same logic as the WhatsApp bot.</div></div>
     <div class="chips" id="chips"></div>
     <form id="form"><input id="text" dir="auto" autocomplete="off" placeholder="Type a message" maxlength="1000"><button aria-label="Send">➤</button></form>
   </section>
   <aside aria-label="Owner view">
     <h2>📥 Owner's orders</h2>
-    <p>What the bakery owner receives when a customer confirms.</p>
+    <p>What the owner receives when a customer confirms.</p>
     <div id="orders"><div class="empty">No orders yet.</div></div>
   </aside>
 </main>
@@ -113,6 +113,11 @@
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
     b.onclick = () => send(text); document.getElementById("chips").appendChild(b);
   });
+  fetch("/shop").then((r) => r.json()).then((s) => {
+    document.getElementById("shop-name").textContent = s.name;
+    document.getElementById("shop-emoji").textContent = s.emoji;
+    document.title = s.name + " · Bot Demo";
+  }).catch(() => {});
   input.focus();
 </script>
 </body>

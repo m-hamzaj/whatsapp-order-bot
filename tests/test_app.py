@@ -117,6 +117,13 @@ def test_simulator_can_be_switched_off(monkeypatch):
     monkeypatch.setattr(config, "ENABLE_SIMULATOR", False)
     assert client.post("/chat", json={"user": "x", "text": "hi"}).status_code == 404
     assert client.get("/").status_code == 404
+    assert client.get("/shop").status_code == 404
+
+
+def test_demo_page_header_matches_the_running_shop(monkeypatch):
+    monkeypatch.setattr(config, "ENABLE_SIMULATOR", True)
+    shop = app_module.current_shop()
+    assert client.get("/shop").json() == {"name": shop.name, "emoji": shop.emoji}
 
 
 def test_voice_note_is_sent_before_the_text(monkeypatch):

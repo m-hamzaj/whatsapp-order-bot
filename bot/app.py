@@ -179,6 +179,19 @@ def voice_clip(clip: str):
     return FileResponse(path, media_type="audio/ogg")
 
 
+@app.get("/shop", include_in_schema=False)
+def shop_info() -> dict:
+    """Name and emoji for the demo page header, so it matches the running shop."""
+    if not config.ENABLE_SIMULATOR:
+        raise HTTPException(status_code=404)
+    try:
+        shop = current_shop()
+        return {"name": shop.name, "emoji": shop.emoji}
+    except cafeos.ShopUnavailable:
+        profile = json.loads(Path(config.BUSINESS_FILE).read_text(encoding="utf-8"))
+        return {"name": profile.get("name", "Shop"), "emoji": profile.get("emoji", "🛍️")}
+
+
 @app.get("/", include_in_schema=False)
 def simulator_page():
     if not config.ENABLE_SIMULATOR:
