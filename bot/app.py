@@ -196,4 +196,5 @@ def shop_info() -> dict:
 def simulator_page():
     if not config.ENABLE_SIMULATOR:
         raise HTTPException(status_code=404)
-    return FileResponse(Path(__file__).parent / "static" / "chat.html")
+    # no-store: a browser must never show an old copy of the demo page
+    return FileResponse(Path(__file__).parent / "static" / "chat.html", headers={"Cache-Control": "no-store"})

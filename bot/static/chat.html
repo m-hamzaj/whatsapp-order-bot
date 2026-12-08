@@ -108,8 +108,7 @@
   document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
   // [button label, message it sends]
   [["Hi", "Hi"], ["Menu", "Menu"], ["Delivery charges", "Delivery charges?"], ["Opening hours", "Opening hours?"],
-   ["Done", "Done"], ["Skip", "Skip"], ["Talk to a person", "Human"],
-   ["Roman Urdu", "Roman"], ["اردو", "اردو"]].forEach(([label, text]) => {
+   ["Done", "Done"], ["Skip", "Skip"], ["Talk to a person", "Human"]].forEach(([label, text]) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
     b.onclick = () => send(text); document.getElementById("chips").appendChild(b);
   });
