@@ -106,10 +106,12 @@
     } catch (e) { note("Could not reach the bot (" + e.message + ")."); }
   }
   document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
-  ["Salam", "Roman", "اردو", "English", "Menu", "مینو", "delivery kitne ki hai?",
-   "2 brownies aur 1 red velvet", "Done", "Skip", "Human"].forEach((t) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
-    b.onclick = () => send(t); document.getElementById("chips").appendChild(b);
+  // [button label, message it sends]
+  [["Hi", "Hi"], ["Menu", "Menu"], ["Delivery charges", "Delivery charges?"], ["Opening hours", "Opening hours?"],
+   ["Done", "Done"], ["Skip", "Skip"], ["Talk to a person", "Human"],
+   ["Roman Urdu", "Roman"], ["اردو", "اردو"]].forEach(([label, text]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.onclick = () => send(text); document.getElementById("chips").appendChild(b);
   });
   input.focus();
 </script>
