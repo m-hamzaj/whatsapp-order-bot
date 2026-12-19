@@ -1,5 +1,6 @@
 """Conversation logic: no network, no database."""
 
+import dataclasses
 from pathlib import Path
 
 from bot.engine import OrderRejected, Session, handle
@@ -450,23 +451,37 @@ def test_name_and_address_do_not_change_the_language():
     assert s.lang == "roman"
 
 
-# ---- Voice notes (Option A: the owner's recorded clips) ----
+# ---- Voice notes (the owner's recorded clips) ----
+# Their own shop settings, so these test the feature whatever the demo profile
+# currently records: all three clips, sent to Roman Urdu and Urdu customers only.
+VOICE_BAKERY = dataclasses.replace(BAKERY, voice={
+    "languages": ["roman", "ur"],
+    "clips": {"greeting": "greeting.ogg", "menu": "menu.ogg", "order_confirmed": "order_confirmed.ogg"},
+})
 
-def test_voice_notes_go_to_urdu_and_roman_urdu_customers():
+
+def test_voice_notes_go_to_the_languages_the_shop_chose():
     s = Session(lang="roman")
-    assert say(s, "salam").voice == "greeting"
-    assert say(s, "menu").voice == "menu"
-    say(s, "1 cookies"); checkout(s)
-    assert say(s, "haan").voice == "order_confirmed"
+    assert say(s, "salam", shop=VOICE_BAKERY).voice == "greeting"
+    assert say(s, "menu", shop=VOICE_BAKERY).voice == "menu"
+    say(s, "1 cookies", shop=VOICE_BAKERY); checkout(s, shop=VOICE_BAKERY)
+    assert say(s, "haan", shop=VOICE_BAKERY).voice == "order_confirmed"
 
 
-def test_no_voice_notes_for_english_customers():
+def test_no_voice_notes_for_a_language_the_shop_left_out():
     s = Session(lang="en")
-    assert say(s, "hello").voice is None
-    assert say(s, "menu").voice is None
+    assert say(s, "hello", shop=VOICE_BAKERY).voice is None
+    assert say(s, "menu", shop=VOICE_BAKERY).voice is None
 
 
 def test_menu_voice_note_only_when_the_menu_is_the_whole_answer():
     s = Session(lang="roman")
-    assert say(s, "menu aur timings batao").voice is None   # two answers: text only
-    assert say(s, "2 brownies").voice is None
+    assert say(s, "menu aur timings batao", shop=VOICE_BAKERY).voice is None   # two answers: text only
+    assert say(s, "2 brownies", shop=VOICE_BAKERY).voice is None
+
+
+def test_demo_bakery_plays_its_welcome_to_every_customer():
+    # The demo has one clip, the owner's Urdu welcome, for every language.
+    for lang in ("en", "roman", "ur"):
+        assert say(Session(lang=lang), "salam").voice == "greeting"
+    assert say(Session(lang="en"), "menu").voice is None

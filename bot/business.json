@@ -26,12 +26,10 @@
   "delivery_charge": 200,
   "free_delivery_above": 3000,
   "voice": {
-    "_note": "Option A: the owner records these once (in Urdu) and the bot sends them as voice notes. Files live in the voice/ folder. A missing file is simply skipped.",
-    "languages": ["roman", "ur"],
+    "_note": "The owner records these once and the bot sends them as voice notes. Files live in the voice/ folder. A missing file is simply skipped. The demo has one: the owner's Urdu welcome, played whatever language the customer writes in. Other clips the bot can use: menu, order_confirmed.",
+    "languages": ["en", "roman", "ur"],
     "clips": {
-      "greeting": "greeting.ogg",
-      "menu": "menu.ogg",
-      "order_confirmed": "order_confirmed.ogg"
+      "greeting": "greeting.ogg"
     }
   },
   "menu": [

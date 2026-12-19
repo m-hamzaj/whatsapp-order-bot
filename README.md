@@ -44,9 +44,11 @@ bot sends them as WhatsApp voice notes, followed by the exact details in text.
 Customers hear a real person; prices and totals still come from code.
 
 - Clips live in `voice/` and are listed under `voice` in `business.json`,
-  along with which reply languages get them (by default Roman Urdu and Urdu).
-- The files in `voice/` now are English placeholders. Replace them with real
-  recordings, converted to a WhatsApp voice-note format (OGG with Opus, mono):
+  along with which reply languages get them. Possible clips: `greeting`,
+  `menu`, `order_confirmed`.
+- The demo bakery has one: the owner's Urdu welcome (`voice/greeting.ogg`),
+  sent to every customer who greets the shop, whatever language they write in.
+- Recordings need a WhatsApp voice-note format (OGG with Opus, mono):
   `ffmpeg -i recording.m4a -ac 1 -ar 48000 -c:a libopus -b:a 32k voice/greeting.ogg`
 - A missing clip is skipped and the text is still sent. Each clip is uploaded
   to Meta once and its media id reused.
