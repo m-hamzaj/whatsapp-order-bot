@@ -107,15 +107,25 @@
   }
   document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
   // [button label, message it sends]
-  [["Hi", "Hi"], ["Menu", "Menu"], ["Delivery charges", "Delivery charges?"], ["Opening hours", "Opening hours?"],
-   ["Done", "Done"], ["Skip", "Skip"], ["Talk to a person", "Human"]].forEach(([label, text]) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
-    b.onclick = () => send(text); document.getElementById("chips").appendChild(b);
-  });
+  // [button label, message it sends]
+  function addChips(chips) {
+    chips.forEach(([label, text]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.onclick = () => send(text); document.getElementById("chips").appendChild(b);
+    });
+  }
+  addChips([["Hi", "Hi"], ["Menu", "Menu"], ["Delivery charges", "Delivery charges?"], ["Opening hours", "Opening hours?"],
+            ["Done", "Done"], ["Skip", "Skip"], ["Talk to a person", "Human"]]);
   fetch("/shop").then((r) => r.json()).then((s) => {
     document.getElementById("shop-name").textContent = s.name;
     document.getElementById("shop-emoji").textContent = s.emoji;
     document.title = s.name + " · Bot Demo";
+    // Language buttons only for a shop that replies in more than one language.
+    const langs = s.languages || [];
+    if (langs.length > 1) {
+      addChips([["English", "English"], ...(langs.includes("roman") ? [["Roman Urdu", "Roman"]] : []),
+                ...(langs.includes("ur") ? [["اردو", "اردو"]] : [])]);
+    }
   }).catch(() => {});
   input.focus();
 </script>

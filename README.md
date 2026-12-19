@@ -70,6 +70,14 @@ python -m uvicorn bot.app:app --port 8090
 Open http://127.0.0.1:8090 for a WhatsApp-style demo chat with an owner panel
 that shows confirmed orders. Run the tests with `python -m pytest -q`.
 
+## Put the demo online (Render)
+
+`render.yaml` deploys the demo bakery as a free Render web service: in Render,
+choose **New → Blueprint** and pick this repository. The demo chat is then at
+the service's address (`https://<name>.onrender.com`), on any phone.
+The free plan sleeps after about 15 minutes idle and takes 30 to 60 seconds to
+wake, so open the link a minute before showing it; a paid plan stays awake.
+
 ## Connect real WhatsApp (Meta WhatsApp Cloud API)
 
 1. Create an app at developers.facebook.com and add the WhatsApp product.

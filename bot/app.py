@@ -186,10 +186,11 @@ def shop_info() -> dict:
         raise HTTPException(status_code=404)
     try:
         shop = current_shop()
-        return {"name": shop.name, "emoji": shop.emoji}
+        return {"name": shop.name, "emoji": shop.emoji, "languages": list(shop.languages)}
     except cafeos.ShopUnavailable:
         profile = json.loads(Path(config.BUSINESS_FILE).read_text(encoding="utf-8"))
-        return {"name": profile.get("name", "Shop"), "emoji": profile.get("emoji", "🛍️")}
+        return {"name": profile.get("name", "Shop"), "emoji": profile.get("emoji", "🛍️"),
+                "languages": profile.get("languages", ["en", "roman", "ur"])}
 
 
 @app.get("/", include_in_schema=False)
