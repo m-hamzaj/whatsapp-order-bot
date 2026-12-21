@@ -23,8 +23,9 @@ def signature_is_valid(app_secret: str, body: bytes, header: str | None) -> bool
 
 
 def extract_messages(payload: dict) -> list:
-    """Return (message_id, sender, text) for each incoming message.
-    text is None for non-text messages (voice notes, images, stickers)."""
+    """Return (message_id, sender, text, location) for each incoming message.
+    location is {"lat", "lng", "label"} when the customer shared a map pin;
+    text and location are both None for other messages (voice notes, images, stickers)."""
     found = []
     for entry in payload.get("entry", []) or []:
         for change in entry.get("changes", []) or []:
@@ -32,7 +33,12 @@ def extract_messages(payload: dict) -> list:
                 if not msg.get("id") or not msg.get("from"):
                     continue
                 text = (msg.get("text") or {}).get("body") if msg.get("type") == "text" else None
-                found.append((msg["id"], msg["from"], text))
+                location = None
+                if msg.get("type") == "location":
+                    pin = msg.get("location") or {}
+                    label = ", ".join(p for p in (pin.get("name"), pin.get("address")) if p)
+                    location = {"lat": pin.get("latitude"), "lng": pin.get("longitude"), "label": label}
+                found.append((msg["id"], msg["from"], text, location))
     return found
 
 
@@ -60,6 +66,25 @@ def send_text(to: str, text: str) -> None:
     except httpx.HTTPError as error:
         # Never crash the webhook because one reply failed; log it for the owner.
         print(f"[whatsapp] send to {to} failed: {error}")
+
+
+def send_location_request(to: str, text: str) -> None:
+    """The message with WhatsApp's own "Send location" button under it. If Meta
+    refuses it (older app, API change), the same words go out as plain text,
+    which still asks for a typed address."""
+    if not _configured():
+        print(f"[whatsapp] not configured; would ask {to} for location: {text[:80]!r}")
+        return
+    try:
+        response = httpx.post(_graph("messages"), timeout=10, headers=_auth(), json={
+            "messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "interactive",
+            "interactive": {"type": "location_request_message", "body": {"text": text[:1024]},
+                            "action": {"name": "send_location"}},
+        })
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        print(f"[whatsapp] location request to {to} failed, sending text instead: {error}")
+        send_text(to, text)
 
 
 # Uploaded clips get a media id from Meta. Reuse it instead of uploading the

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import ai, cafeos, config, whatsapp
 from .engine import Reply, handle
@@ -60,7 +60,7 @@ def _first_time(message_id: str) -> bool:
         return True
 
 
-def _converse(customer: str, text: str) -> tuple:
+def _converse(customer: str, text: str, location: dict | None = None) -> tuple:
     """Returns (reply, shop). The shop is None when the menu couldn't be loaded."""
     session = sessions.get(customer)
     with session.lock:
@@ -69,7 +69,7 @@ def _converse(customer: str, text: str) -> tuple:
         except cafeos.ShopUnavailable:
             return Reply(t("shop_unavailable", session.lang)), None
         reply = handle(session, text, shop, place_order=lambda order: place_order(customer, order),
-                       classify=lambda message: ai.classify(message, shop))
+                       classify=lambda message: ai.classify(message, shop), location=location)
         return reply, shop
 
 
@@ -89,17 +89,19 @@ def _owner_summary(customer: str, reply: Reply) -> str:
             f"Name: {order['name']}\nAddress: {order['address']}{note}\nCustomer: +{customer}")
 
 
-def _reply_on_whatsapp(customer: str, text: str | None) -> None:
-    if text is None:
+def _reply_on_whatsapp(customer: str, text: str | None, location: dict | None = None) -> None:
+    if text is None and location is None:
         session = sessions.get(customer)
         if session.stage != "human":  # a person is handling this chat; let them hear it
             whatsapp.send_text(customer, t("text_only", session.lang))
         return
-    reply, shop = _converse(customer, text)
+    reply, shop = _converse(customer, text or "", location)
     clip = voice_file(shop, reply.voice)
     if clip:
         whatsapp.send_audio(customer, clip)  # the owner's voice first, then the exact details in text
-    if reply.text:
+    if reply.text and reply.ask_location:
+        whatsapp.send_location_request(customer, reply.text)
+    elif reply.text:
         whatsapp.send_text(customer, reply.text)
     if config.OWNER_WHATSAPP and reply.order:
         whatsapp.send_text(config.OWNER_WHATSAPP, _owner_summary(customer, reply))
@@ -133,10 +135,10 @@ async def receive_webhook(request: Request, background: BackgroundTasks) -> dict
         payload = json.loads(body)
     except ValueError:
         raise HTTPException(status_code=400, detail="Body is not JSON")
-    for message_id, sender, text in whatsapp.extract_messages(payload):
+    for message_id, sender, text, location in whatsapp.extract_messages(payload):
         if _first_time(message_id):
             # Reply after returning 200, so Meta doesn't time out and resend.
-            background.add_task(_reply_on_whatsapp, sender, text)
+            background.add_task(_reply_on_whatsapp, sender, text, location)
     return {"status": "received"}
 
 
@@ -149,21 +151,35 @@ def list_orders(key: str = Query("")) -> list:
 
 # ---- Browser simulator (for demos without a WhatsApp number) ----
 
+class LocationIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
 class ChatIn(BaseModel):
     user: str = Field(min_length=1, max_length=40)
-    text: str = Field(min_length=1, max_length=1000)
+    text: str = Field(default="", max_length=1000)
+    location: LocationIn | None = None  # from the demo page's "Send location" button
+
+    @model_validator(mode="after")
+    def text_or_location(self):
+        if not self.text and self.location is None:
+            raise ValueError("send text or a location")
+        return self
 
 
 @app.post("/chat")
 def chat(message: ChatIn) -> dict:
     if not config.ENABLE_SIMULATOR:
         raise HTTPException(status_code=404)
-    reply, shop = _converse(f"sim:{message.user}", message.text)
+    location = message.location.model_dump() if message.location else None
+    reply, shop = _converse(f"sim:{message.user}", message.text, location)
     voice = f"/voice/{reply.voice}" if voice_file(shop, reply.voice) else None
     order = None
     if reply.order:  # just what the owner panel shows
         order = {k: reply.order[k] for k in ("number", "items", "name", "address", "note", "total_text")}
-    return {"reply": reply.text, "order": order, "handoff": reply.handoff, "voice": voice}
+    return {"reply": reply.text, "order": order, "handoff": reply.handoff, "voice": voice,
+            "ask_location": reply.ask_location}
 
 
 @app.get("/voice/{clip}", include_in_schema=False)

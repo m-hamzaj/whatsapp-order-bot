@@ -95,6 +95,76 @@ def test_owner_gets_new_orders_and_handoffs(monkeypatch):
     assert any("asked to talk to a person" in t for to, t in sent if to == "923009999999")
 
 
+def wa_location(msg_id: str, sender: str, lat=31.5204, lng=74.3587, name=None, address=None) -> dict:
+    pin = {"latitude": lat, "longitude": lng, **({"name": name} if name else {}), **({"address": address} if address else {})}
+    return {"entry": [{"changes": [{"value": {"messages": [
+        {"id": msg_id, "from": sender, "type": "location", "location": pin}]}}]}]}
+
+
+def test_extract_messages_reads_shared_locations():
+    found = whatsapp.extract_messages(wa_location("m.loc", "92300", name="Liberty Market", address="Gulberg III"))
+    assert found == [("m.loc", "92300", None, {"lat": 31.5204, "lng": 74.3587, "label": "Liberty Market, Gulberg III"})]
+    assert whatsapp.extract_messages(wa_message("m.t", "92300", "menu"))[0][2:] == ("menu", None)
+
+
+def test_whatsapp_order_with_a_shared_location(monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_APP_SECRET", SECRET)
+    monkeypatch.setattr(config, "OWNER_WHATSAPP", "923009999999")
+    sent = capture_sends(monkeypatch)
+    asks = []
+    monkeypatch.setattr(whatsapp, "send_location_request", lambda to, text: asks.append((to, text)))
+    customer = "923005555555"
+    for n, text in enumerate(["1 cookies", "done", "Zainab"]):
+        body, headers = signed(wa_message(f"wamid.l{n}", customer, text))
+        client.post("/webhook", content=body, headers=headers)
+    assert len(asks) == 1 and asks[0][0] == customer and "Send location" in asks[0][1]   # the button message
+
+    body, headers = signed(wa_location("wamid.lpin", customer))
+    client.post("/webhook", content=body, headers=headers)
+    assert "house or flat number" in sent[-1][1]
+    for n, text in enumerate(["Flat 4, 2nd floor", "skip", "yes"]):
+        body, headers = signed(wa_message(f"wamid.lend{n}", customer, text))
+        client.post("/webhook", content=body, headers=headers)
+    owner = [t for to, t in sent if to == "923009999999"]
+    assert "Address: Flat 4, 2nd floor · 📍 https://maps.google.com/?q=31.5204,74.3587" in owner[-1]
+
+
+def test_location_request_payload_and_text_fallback(monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_TOKEN", "tok")
+    monkeypatch.setattr(config, "WHATSAPP_PHONE_NUMBER_ID", "123")
+    posts = []
+
+    class Ok:
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(whatsapp.httpx, "post", lambda url, **kw: posts.append(kw["json"]) or Ok())
+    whatsapp.send_location_request("92300", "Where should we deliver?")
+    assert posts[0]["type"] == "interactive"
+    assert posts[0]["interactive"] == {"type": "location_request_message", "body": {"text": "Where should we deliver?"},
+                                       "action": {"name": "send_location"}}
+
+    texts = []
+    monkeypatch.setattr(whatsapp, "send_text", lambda to, text: texts.append(text))
+
+    def refuse(url, **kw):
+        raise whatsapp.httpx.ConnectError("down")
+
+    monkeypatch.setattr(whatsapp.httpx, "post", refuse)
+    whatsapp.send_location_request("92300", "Where should we deliver?")
+    assert texts == ["Where should we deliver?"]
+
+
+def test_simulator_location_button():
+    for text in ["1 cookies", "done"]:
+        client.post("/chat", json={"user": "loc1", "text": text})
+    asked = client.post("/chat", json={"user": "loc1", "text": "Usman"}).json()
+    assert asked["ask_location"] is True
+    got = client.post("/chat", json={"user": "loc1", "location": {"lat": 31.52, "lng": 74.35}}).json()
+    assert "house or flat number" in got["reply"] and got["ask_location"] is False
+    assert client.post("/chat", json={"user": "loc1", "location": {"lat": 120, "lng": 74}}).status_code == 422
+
+
 def test_simulator_conversation_and_order_listing(monkeypatch):
     monkeypatch.setattr(config, "OWNER_KEY", "owner-secret")
     for text in ["2 cupcakes", "done", "Bilal", "Flat 3, Gulberg II, Lahore", "skip"]:

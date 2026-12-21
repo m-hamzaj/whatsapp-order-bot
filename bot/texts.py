@@ -80,15 +80,36 @@ TEXT = {
     "need_name": {"en": "Please send the name for this order.", "roman": "Meharbani karke order ke liye naam bhejein.",
                   "ur": "براہ مہربانی آرڈر کے لیے نام بھیجیں۔"},
     "ask_address": {
-        "en": "Thanks {name}! Now send the full delivery address.",
-        "roman": "Shukriya {name}! Ab delivery ka poora pata bhejein.",
-        "ur": "شکریہ {name}! اب ڈیلیوری کا پورا پتہ بھیجیں۔",
+        "en": "Thanks {name}! Where should we deliver? Tap *📍 Send location* to share where you are, "
+              "or type the full address.",
+        "roman": "Shukriya {name}! Delivery kahan karni hai? Apni jagah bhejne ke liye *📍 Send location* "
+                 "dabayein, ya poora pata likh dein.",
+        "ur": "شکریہ {name}! ڈیلیوری کہاں کرنی ہے؟ اپنی جگہ بھیجنے کے لیے *📍 لوکیشن بھیجیں* دبائیں، "
+              "یا پورا پتہ لکھ دیں۔",
     },
     "need_address": {
-        "en": "Please send the full address (house, street, area) so the rider can find you.",
-        "roman": "Meharbani karke poora pata bhejein (ghar, gali, ilaqa) taake rider aap tak pohanch sake.",
-        "ur": "براہ مہربانی پورا پتہ بھیجیں (گھر، گلی، علاقہ) تاکہ رائیڈر آپ تک پہنچ سکے۔",
+        "en": "Please tap *📍 Send location*, or type the full address (house, street, area) so the rider "
+              "can find you.",
+        "roman": "Meharbani karke *📍 Send location* dabayein, ya poora pata likhein (ghar, gali, ilaqa) "
+                 "taake rider aap tak pohanch sake.",
+        "ur": "براہ مہربانی *📍 لوکیشن بھیجیں* دبائیں، یا پورا پتہ لکھیں (گھر، گلی، علاقہ) تاکہ رائیڈر "
+              "آپ تک پہنچ سکے۔",
     },
+    "ask_address_detail": {
+        "en": "Got your location 📍 Now add your house or flat number, floor, or a nearby landmark "
+              "(e.g. \"House 12, near the mosque\"), or reply *SKIP*.",
+        "roman": "Location mil gayi 📍 Ab ghar ya flat number, manzil, ya qareeb koi nishani likh dein "
+                 "(jaise \"House 12, masjid ke paas\"), ya *SKIP* likhein.",
+        "ur": "لوکیشن مل گئی 📍 اب گھر یا فلیٹ نمبر، منزل، یا قریب کوئی نشانی لکھ دیں "
+              "(جیسے \"مکان 12، مسجد کے پاس\")، یا *SKIP* لکھیں۔",
+    },
+    "location_not_now": {
+        "en": "Thanks for the location 📍 I'll ask for it when you place your order. Reply *MENU* to start.",
+        "roman": "Location ka shukriya 📍 Order dete waqt main yeh dobara maang loonga. Shuru karne ke liye "
+                 "*MENU* likhein.",
+        "ur": "لوکیشن کا شکریہ 📍 آرڈر کرتے وقت میں یہ دوبارہ مانگ لوں گا۔ شروع کرنے کے لیے *مینو* لکھیں۔",
+    },
+    "send_location_button": {"en": "📍 Send location", "roman": "📍 Send location", "ur": "📍 لوکیشن بھیجیں"},
     "check": {"en": "Please check your order:", "roman": "Apna order check kar lein:", "ur": "اپنا آرڈر چیک کر لیں:"},
     "name_label": {"en": "Name", "roman": "Naam", "ur": "نام"},
     "address_label": {"en": "Address", "roman": "Pata", "ur": "پتہ"},

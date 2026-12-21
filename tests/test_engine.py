@@ -451,6 +451,89 @@ def test_name_and_address_do_not_change_the_language():
     assert s.lang == "roman"
 
 
+# ---- Shared location (map pin) as the delivery address ----
+
+LAHORE = {"lat": 31.520370, "lng": 74.358749, "label": ""}
+
+
+def to_address_step(s, shop=BAKERY):
+    say(s, "1 cookies", shop=shop); say(s, "done", shop=shop)
+    return say(s, "Sara", shop=shop)
+
+
+def share(s, location, shop=BAKERY):
+    return handle(s, "", shop, place_order=place, location=location)
+
+
+def test_address_question_offers_the_location_button():
+    s = Session()
+    asked = to_address_step(s)
+    assert asked.ask_location and "Send location" in asked.text and s.stage == "address"
+
+
+def test_shared_location_then_house_number_becomes_the_address():
+    s = Session()
+    to_address_step(s)
+    got = share(s, LAHORE)
+    assert s.stage == "address_detail" and "house or flat number" in got.text and not got.ask_location
+    assert "special instructions" in say(s, "House 12, near the mosque").text
+    check = say(s, "skip")
+    assert "House 12, near the mosque · 📍 https://maps.google.com/?q=31.52037,74.358749" in check.text
+    placed.clear()
+    say(s, "yes")
+    assert placed[0]["address"] == "House 12, near the mosque · 📍 https://maps.google.com/?q=31.52037,74.358749"
+    assert placed[0]["location"] == {"lat": 31.52037, "lng": 74.358749, "label": ""}
+
+
+def test_skipping_the_house_number_keeps_the_place_name_or_just_the_link():
+    s = Session()
+    to_address_step(s)
+    share(s, {"lat": 31.5, "lng": 74.3, "label": "Liberty Market, Gulberg III"})
+    say(s, "skip")
+    assert s.address == "Liberty Market, Gulberg III · 📍 https://maps.google.com/?q=31.5,74.3"
+    s2 = Session()
+    to_address_step(s2)
+    share(s2, {"lat": 31.5, "lng": 74.3})
+    say(s2, "skip")
+    assert s2.address == "📍 https://maps.google.com/?q=31.5,74.3"
+
+
+def test_location_address_fits_cafe_os_and_keeps_the_link_whole():
+    s = Session()
+    to_address_step(s)
+    share(s, LAHORE)
+    say(s, "Flat " + "9" * 400)
+    assert len(s.address) <= 200 and s.address.endswith("https://maps.google.com/?q=31.52037,74.358749")
+
+
+def test_bad_or_early_locations():
+    s = Session()
+    to_address_step(s)
+    for bad in ({"lat": 200, "lng": 74}, {"lat": "x", "lng": 1}, {"lat": 0, "lng": 0}, {}):
+        reply = share(s, bad)
+        assert reply.ask_location and s.stage == "address"   # asked again, nothing saved
+    early = Session()
+    assert "when you place your order" in share(early, LAHORE).text and early.stage == "idle"
+    say(early, "1 cookies")
+    assert "order" in share(early, LAHORE).text and early.stage == "cart"   # cart kept
+
+
+def test_typed_address_still_works_and_location_is_silent_when_a_person_has_the_chat():
+    s = Session()
+    to_address_step(s)
+    say(s, "House 1, Gulberg III, Lahore")
+    assert s.stage == "note" and s.location is None
+    h = Session(stage="human")
+    assert share(h, LAHORE).text == ""
+
+
+def test_location_wording_in_roman_urdu_and_urdu():
+    for lang, word in (("roman", "Location mil gayi"), ("ur", "لوکیشن مل گئی")):
+        s = Session(lang=lang)
+        to_address_step(s)
+        assert word in share(s, LAHORE).text
+
+
 # ---- Voice notes (the owner's recorded clips) ----
 # Their own shop settings, so these test the feature whatever the demo profile
 # currently records: all three clips, sent to Roman Urdu and Urdu customers only.

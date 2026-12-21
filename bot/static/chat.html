@@ -40,6 +40,12 @@
   .order { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; white-space: pre-wrap; }
   .order b { color: var(--accent); }
   .empty { color: var(--muted); font-size: 14px; }
+  .msg a, .order a { color: inherit; text-decoration: underline; word-break: break-all; }
+  .loc-ask { align-self: flex-start; display: flex; }
+  .loc-ask button { border: none; border-radius: 9px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer;
+                    background: var(--them); color: #027eb5; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+  .loc-ask button:disabled { opacity: .5; cursor: default; }
+  @media (prefers-color-scheme: dark) { .loc-ask button { color: #53bdeb; } }
 </style>
 </head>
 <body>
@@ -60,7 +66,10 @@
   const log = document.getElementById("log"), input = document.getElementById("text");
   const user = "demo-" + Math.random().toString(36).slice(2, 8);
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const fmt = (s) => esc(s).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");  // WhatsApp-style *bold*
+  // Map links become clickable (the bot writes them for shared locations).
+  const linkify = (html) => html.replace(/https:\/\/maps\.google\.com\/\?q=[-0-9.,]+/g,
+                                         (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  const fmt = (s) => linkify(esc(s).replace(/\*([^*\n]+)\*/g, "<b>$1</b>"));  // WhatsApp-style *bold*
 
   function add(text, who) {
     const div = document.createElement("div");
@@ -87,26 +96,50 @@
     const items = o.items.map((i) => `• ${i.qty} × ${i.name}` +
                                      (i.options.length ? ` (${i.options.join(", ")})` : "")).join("\n");
     div.innerHTML = `<b>🆕 ${esc(o.number)}</b>\n${esc(items)}\nTotal: ${esc(o.total_text)} (COD)\n` +
-                    `Name: ${esc(o.name)}\nAddress: ${esc(o.address)}` +
+                    `Name: ${esc(o.name)}\nAddress: ${linkify(esc(o.address))}` +
                     (o.note ? `\nNote: ${esc(o.note)}` : "");
     box.prepend(div);
   }
-  async function send(text) {
-    text = text.trim(); if (!text) return;
-    add(text, "me"); input.value = "";
+  // Like WhatsApp's "Send location" button under the bot's address question.
+  function askLocation() {
+    const wrap = document.createElement("div"); wrap.className = "loc-ask";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "📍 Send location";
+    b.onclick = () => shareLocation(b);
+    wrap.appendChild(b); log.appendChild(wrap); log.scrollTop = log.scrollHeight;
+  }
+  function shareLocation(button) {
+    if (!navigator.geolocation) { note("This browser can't share a location. Type the address instead."); return; }
+    button.disabled = true; button.textContent = "📍 Finding you...";
+    navigator.geolocation.getCurrentPosition((pos) => {
+      button.textContent = "📍 Location sent";
+      const lat = +pos.coords.latitude.toFixed(6), lng = +pos.coords.longitude.toFixed(6);
+      add(`📍 My location\nhttps://maps.google.com/?q=${lat},${lng}`, "me");
+      post({ user, location: { lat, lng } });
+    }, (err) => {
+      button.disabled = false; button.textContent = "📍 Send location";
+      note(err.code === 1 ? "Location permission was blocked. Allow it in the browser, or type the address."
+                          : "Couldn't find your location. Try again, or type the address.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+  async function post(body) {
     try {
       const r = await fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-                                       body: JSON.stringify({ user, text }) });
+                                       body: JSON.stringify(body) });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const data = await r.json();
       if (data.voice) addVoice(data.voice);   // the owner's recorded voice note comes first
       if (data.reply) add(data.reply, "them");
+      if (data.ask_location) askLocation();
       if (data.handoff) note("Owner notified: customer wants a person. Bot paused for this chat.");
       if (data.order) showOrder(data.order);
     } catch (e) { note("Could not reach the bot (" + e.message + ")."); }
   }
+  function send(text) {
+    text = text.trim(); if (!text) return;
+    add(text, "me"); input.value = "";
+    post({ user, text });
+  }
   document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
-  // [button label, message it sends]
   // [button label, message it sends]
   function addChips(chips) {
     chips.forEach(([label, text]) => {

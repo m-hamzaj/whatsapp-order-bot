@@ -15,6 +15,13 @@ Customers can order by name or by menu number, answer option questions
 ("Milk? 1. Whole 2. Oat (+$0.50)"), and add special instructions ("extra hot")
 before confirming.
 
+For the delivery address they can type it, or tap **📍 Send location** (WhatsApp's
+own location button, sent with the address question) and then add a house
+number or landmark. The order carries a Google Maps link to the pin, so the
+rider can open it directly; easier for customers who find typing an address hard.
+The demo page has the same button, using the browser's location permission.
+WhatsApp bots receive a current location, not live location.
+
 ## Two modes
 
 | `BOT_MODE` | Menu comes from | Orders go to |

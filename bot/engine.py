@@ -14,7 +14,8 @@ Replies come in English, Roman Urdu or Urdu, picked from how the customer
 writes (or a command such as URDU) and remembered per chat.
 
 Order of a checkout: items (with any option questions) -> DONE -> name ->
-address -> special instructions -> confirm.
+address -> special instructions -> confirm. The address is typed, or shared
+as a map pin followed by an optional house number / landmark.
 """
 
 from __future__ import annotations
@@ -64,13 +65,14 @@ _URDU_SCRIPT = re.compile(r"[؀-ۿ]")
 
 @dataclass
 class Session:
-    stage: str = "idle"  # idle | cart | options | name | address | note | confirm | human
+    stage: str = "idle"  # idle | cart | options | name | address | address_detail | note | confirm | human
     cart: list = field(default_factory=list)  # [{"item": id, "qty": n, "options": (ids...)}]
     queue: list = field(default_factory=list)  # items waiting for option answers: [{"item", "qty"}]
     chosen: list = field(default_factory=list)  # options picked so far for queue[0]
     group_index: int = 0
     name: str = ""
     address: str = ""
+    location: Optional[dict] = None  # a shared map pin {"lat", "lng", "label"}, until the address is done
     note: str = ""
     order_ref: str = ""  # one id per checkout, so a retried order isn't placed twice
     lang: str = "en"  # kept across orders: a customer's language doesn't change
@@ -80,6 +82,7 @@ class Session:
     def reset(self) -> None:
         self.stage, self.cart, self.queue, self.chosen, self.group_index = "idle", [], [], [], 0
         self.name = self.address = self.note = self.order_ref = ""
+        self.location = None
 
 
 @dataclass
@@ -88,6 +91,40 @@ class Reply:
     order: Optional[dict] = None
     handoff: bool = False
     voice: Optional[str] = None  # a clip name from the shop profile, sent as a voice note before the text
+    # Offer a "send location" button with this message (WhatsApp shows its own; the demo page draws one).
+    ask_location: bool = False
+
+
+# Addresses go to cafe-os too, which takes at most 200 characters.
+ADDRESS_MAX = 200
+DETAIL_MAX = 120
+
+
+def clean_location(location: Optional[dict]) -> Optional[dict]:
+    """A shared pin as {"lat", "lng", "label"}, or None if it isn't a real place on Earth."""
+    if not isinstance(location, dict):
+        return None
+    try:
+        lat, lng = float(location.get("lat")), float(location.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180) or (lat == 0 and lng == 0):
+        return None
+    label = " ".join(str(location.get("label") or "").split())[:80]
+    return {"lat": round(lat, 6), "lng": round(lng, 6), "label": label}
+
+
+def maps_link(location: dict) -> str:
+    return f"https://maps.google.com/?q={location['lat']},{location['lng']}"
+
+
+def address_from_location(location: dict, detail: str) -> str:
+    """The delivery address as one line: what the customer added (or the place's
+    name from WhatsApp), then the map link, which is always kept whole."""
+    link = f"📍 {maps_link(location)}"
+    words = detail or location.get("label") or ""
+    room = ADDRESS_MAX - len(link) - 3
+    return f"{words[:room]} · {link}" if words else link
 
 
 class OrderRejected(Exception):
@@ -259,7 +296,9 @@ def _answer_option(shop: Shop, session: Session, text: str, lang: str) -> str:
 
 
 def handle(session: Session, raw: str, shop: Shop, place_order: PlaceOrder,
-           classify: Optional[Classifier] = None) -> Reply:
+           classify: Optional[Classifier] = None, location: Optional[dict] = None) -> Reply:
+    """One customer message. `location` is a map pin the customer shared
+    ({"lat", "lng", "label"}); raw is then usually empty."""
     text = " ".join(raw.lower().split())[:1000]
     words = set(re.findall(r"\w+", text))
     if session.lang not in shop.languages:  # e.g. a shop that replies in English only
@@ -267,10 +306,21 @@ def handle(session: Session, raw: str, shop: Shop, place_order: PlaceOrder,
 
     # A person has taken over: stay silent until the customer asks for the bot back.
     if session.stage == "human":
-        if text in {"bot", "menu", "مینو"}:
+        if location is None and text in {"bot", "menu", "مینو"}:
             session.stage = "idle"
             return Reply(greeting(shop, session.lang), voice=voice_for(shop, "greeting", session.lang))
         return Reply("")
+
+    # A shared map pin. It only means something as the delivery address.
+    if location is not None:
+        lang = session.lang
+        if session.stage != "address":
+            return Reply(t("location_not_now", lang))
+        pin = clean_location(location)
+        if pin is None:
+            return Reply(t("need_address", lang), ask_location=True)
+        session.location, session.stage = pin, "address_detail"
+        return Reply(t("ask_address_detail", lang))
 
     if text in LANG_COMMANDS:
         if LANG_COMMANDS[text] not in shop.languages:
@@ -282,7 +332,7 @@ def handle(session: Session, raw: str, shop: Shop, place_order: PlaceOrder,
     # Steps where the customer types free text (a name, an address, a note, an
     # option answer): words like "shop" or "owner" are part of the answer, so only
     # a message that is exactly a command (e.g. "cancel", "human") counts as one.
-    if session.stage in ("name", "address", "note", "options"):
+    if session.stage in ("name", "address", "address_detail", "note", "options"):
         intents, items = [i for i in ("human", "cancel") if text in KEYWORDS[i]], {}
     else:
         intents, items = find_intents(text), shop.find_items(text)
@@ -309,12 +359,17 @@ def handle(session: Session, raw: str, shop: Shop, place_order: PlaceOrder,
         if len(name) < 2:
             return Reply(t("need_name", lang))
         session.name, session.stage = name, "address"
-        return Reply(t("ask_address", lang, name=name))
+        return Reply(t("ask_address", lang, name=name), ask_location=True)
     if session.stage == "address":
-        address = raw.strip()[:200]
+        address = raw.strip()[:ADDRESS_MAX]
         if len(address) < 10:
-            return Reply(t("need_address", lang))
+            return Reply(t("need_address", lang), ask_location=True)
         session.address, session.stage = address, "note"
+        return Reply(t("ask_note", lang))
+    if session.stage == "address_detail":
+        detail = "" if text in SKIP else " ".join(raw.split())[:DETAIL_MAX]
+        session.address = address_from_location(session.location, detail)
+        session.stage = "note"
         return Reply(t("ask_note", lang))
     if session.stage == "note":
         session.note = "" if text in SKIP else raw.strip()[:300]
@@ -333,6 +388,7 @@ def handle(session: Session, raw: str, shop: Shop, place_order: PlaceOrder,
                                 "options": shop.option_names(line["item"], line["options"]),
                                 "price": shop.unit_price(line["item"], line["options"])} for line in session.cart],
                      "name": session.name, "address": session.address, "note": session.note,
+                     "location": session.location,
                      **shop.totals(session.cart)}
             try:
                 placed = place_order(order)
